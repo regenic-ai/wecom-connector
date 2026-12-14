@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.4] - 2026-12-14
+
+The connector signs `wecom-cli` in with the bot id and secret already saved for the installation. `wecom-cli auth init --manual` only reads those two values from a terminal, so the connector supplies them. Conversation names then come from that login.
+
+## [0.1.3] - 2026-12-14
+
+Conversation names come from `wecom-cli`. The connector installs that CLI with itself and reads `chat_name` from the recent sessions the robot has already talked with. The long-connection callback still has no group name.
+
 ## [0.1.2] - 2026-12-14
 
 The install form stores the bot secret in the keychain. A pasted secret is no longer dropped before it can be saved.

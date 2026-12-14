@@ -32,6 +32,7 @@ import {
   wecomStreamDiscover,
   wecomWriteBackLabels,
 } from "./wecom-config";
+import { listWeComCliSessions, loginWeComCli } from "./wecom-cli";
 import {
   resolveWeComConversationTargets,
   wecomCatalogConversationPage,
@@ -84,6 +85,7 @@ export const wecomChatDriver: ChannelDriver = {
     if (botId) {
       openSockets.set(installation.id, botId);
     }
+    await loginSavedCli(installation, host);
     host.livePush.start({
       installationId: installation.id,
       generation: installation.updated_at,
@@ -117,6 +119,10 @@ export const wecomChatDriver: ChannelDriver = {
   install(input): NewConnectorInstallation {
     const config = wecomInstallConfig(input.config);
     const secret = configString(input.config, "bot_secret");
+    const botId = configString(input.config, "bot_id");
+    if (botId && secret) {
+      loginWeComCli({ botId, secret });
+    }
     if (secret) {
       if (!input.secrets) {
         throw new ChannelDriverError(
@@ -433,11 +439,20 @@ export const wecomChatDriver: ChannelDriver = {
     if (missing.length === 0) {
       return labels;
     }
+    const named = await cliNames();
+    const stillMissing = missing.filter((thread) => {
+      const name = named.get(thread.target);
+      if (!name) {
+        return true;
+      }
+      labels.set(`${WECOM_SOURCE}:${thread.target}`, name);
+      return false;
+    });
     const client = clientFromCache(installation, env);
     if (!client) {
       return labels;
     }
-    for (const thread of missing.slice(0, 24)) {
+    for (const thread of stillMissing.slice(0, 24)) {
       const name = client.describeConversation(thread.target)?.name?.replace(/\s+/g, " ").trim();
       if (name) {
         labels.set(`${WECOM_SOURCE}:${thread.target}`, name);
@@ -452,9 +467,9 @@ export const wecomChatDriver: ChannelDriver = {
 
   async listCatalogFieldOptions({ env }) {
     return {
-      conversation_ids: wecomCatalogConversationPage({
+      conversation_ids: (await wecomCatalogConversationPage({
         botId: env.WECOM_BOT_ID,
-      }).options,
+      })).options,
     };
   },
 
@@ -471,6 +486,29 @@ export const wecomChatDriver: ChannelDriver = {
     });
   },
 };
+
+async function loginSavedCli(
+  installation: ConnectorInstallation,
+  host: ConnectorHost,
+): Promise<void> {
+  try {
+    const credentials = await credentialsFor(installation, host, process.env);
+    loginWeComCli({ botId: credentials.bot_id, secret: credentials.secret });
+  } catch {
+    // Missing credentials still let the long connection report its own error.
+  }
+}
+
+async function cliNames(): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  for (const session of await listWeComCliSessions()) {
+    const name = session.chat_name?.replace(/\s+/g, " ").trim();
+    if (name) {
+      names.set(session.chat_id, name);
+    }
+  }
+  return names;
+}
 
 function catalogBotId(value: unknown, envValue: string | undefined): string {
   if (typeof value === "string" && value.trim()) {

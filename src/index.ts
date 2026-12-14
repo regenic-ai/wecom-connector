@@ -28,6 +28,7 @@ export {
 export { WeComChatPollConnector } from "./wecom-chat-poll-connector";
 export { WeComChatEgress, textFromContentParts } from "./wecom-chat-egress";
 export { wecomChatDriver } from "./wecom-chat-driver";
+export { setWeComCliLoginForTests, setWeComCliSessionsForTests } from "./wecom-cli";
 export { wecomChatPlugin } from "./plugin";
 export {
   WECOM_RECENT_LIMIT,

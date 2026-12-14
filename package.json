@@ -1,6 +1,6 @@
 {
   "name": "@regenicapi/wecom-connector",
-  "version": "0.1.2",
+  "version": "0.1.4",
   "private": true,
   "description": "WeCom chat connector for Regenic. Long-connection robot ingest and replies.",
   "license": "MIT",
@@ -59,8 +59,8 @@
       "zh": "会使用发给你的智能机器人的企业微信会话。"
     },
     "releaseSummaries": {
-      "en": "Store the bot secret in the keychain when the connector is installed.",
-      "zh": "安装时把机器人 Secret 写入钥匙串。"
+      "en": "Signs wecom-cli in with the saved bot id and secret so conversation names can load.",
+      "zh": "用已保存的 Bot ID 和 Secret 登录 wecom-cli，从而读到会话名称。"
     },
     "purpose": "chat",
     "connectionMode": "any",
@@ -85,7 +85,8 @@
     "typecheck": "node scripts/link-regenic.mjs --required && tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@wecom/aibot-node-sdk": "^1.0.6"
+    "@wecom/aibot-node-sdk": "^1.0.6",
+    "@wecom/cli": "^1.3.6"
   },
   "peerDependencies": {
     "@regenic/connector-contract": ">=0.2.0",

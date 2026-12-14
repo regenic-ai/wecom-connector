@@ -11,6 +11,7 @@ import {
   type WeComChatMode,
   type WeComConversation,
 } from "./wecom-message";
+import { listWeComCliSessions, type WeComCliSession } from "./wecom-cli";
 import { listWeComConversations } from "./wecom-inbox";
 import {
   WECOM_RECENT_LIMIT,
@@ -116,22 +117,28 @@ export interface WeComCatalogConversationOption {
 }
 
 /**
- * Options for the install picker. Reads the local inbox only.
+ * Options for the install picker.
+ * Names come from `wecom-cli message aibot sessions list`.
+ * The local inbox fills in chats the CLI did not return.
  * A second long connection would kick the one already running.
  */
-export function wecomCatalogConversationPage(input: {
+export async function wecomCatalogConversationPage(input: {
   botId?: string;
   kinds?: readonly WeComChatMode[];
   query?: string;
   cursor?: string;
   limit?: number;
-}): { options: WeComCatalogConversationOption[]; next_cursor?: string } {
+}): Promise<{ options: WeComCatalogConversationOption[]; next_cursor?: string }> {
   const botId = input.botId?.trim() ?? "";
   if (!botId) {
     return { options: [] };
   }
   const query = input.query?.trim().toLowerCase();
-  const matched = listWeComConversations(botId, input.kinds).filter((conversation) => {
+  const matched = mergeCliSessions(
+    listWeComConversations(botId, input.kinds),
+    await listWeComCliSessions(),
+    input.kinds,
+  ).filter((conversation) => {
     if (!query) {
       return true;
     }
@@ -147,6 +154,55 @@ export function wecomCatalogConversationPage(input: {
   return {
     options: matched.slice(offset, next).map(catalogConversationOption),
     ...(next < matched.length ? { next_cursor: String(next) } : {}),
+  };
+}
+
+function mergeCliSessions(
+  local: readonly WeComConversation[],
+  sessions: readonly WeComCliSession[],
+  kinds: readonly WeComChatMode[] | undefined,
+): WeComConversation[] {
+  const byId = new Map(local.map((conversation) => [
+    conversation.conversation_id,
+    { ...conversation },
+  ]));
+  const ordered: WeComConversation[] = [];
+  const seen = new Set<string>();
+  for (const session of sessions) {
+    const conversation = conversationFromCli(session, byId.get(session.chat_id));
+    if (!conversation || (kinds && !matchesKinds(conversation, kinds))) {
+      continue;
+    }
+    seen.add(conversation.conversation_id);
+    ordered.push(conversation);
+  }
+  for (const conversation of local) {
+    if (!seen.has(conversation.conversation_id)) {
+      ordered.push(conversation);
+    }
+  }
+  return ordered;
+}
+
+function conversationFromCli(
+  session: WeComCliSession,
+  local: WeComConversation | undefined,
+): WeComConversation | undefined {
+  const conversationId = session.chat_id.trim();
+  if (!conversationId) {
+    return undefined;
+  }
+  const name = session.chat_name?.replace(/\s+/g, " ").trim() || local?.name;
+  const chatMode = session.chat_type === "single"
+    ? "p2p"
+    : session.chat_type === "group"
+      ? "group"
+      : local?.chat_mode;
+  return {
+    conversation_id: conversationId,
+    ...(name ? { name } : {}),
+    ...(chatMode ? { chat_mode: chatMode } : {}),
+    ...(local?.peer_user_id ? { peer_user_id: local.peer_user_id } : {}),
   };
 }
 

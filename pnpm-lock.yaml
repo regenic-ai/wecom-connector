@@ -20,6 +20,9 @@ importers:
       '@wecom/aibot-node-sdk':
         specifier: ^1.0.6
         version: 1.0.7
+      '@wecom/cli':
+        specifier: ^1.3.6
+        version: 1.3.6
     devDependencies:
       '@regenic/connector-test-utils':
         specifier: 0.1.0
@@ -56,6 +59,47 @@ packages:
 
   '@wecom/aibot-node-sdk@1.0.7':
     resolution: {integrity: sha512-51w+sTqunry6GD3HFvmuh0gArMSJDFE418vyvR1wMJHj1N6DaFuGD3HuaY2fazZs3mb9FWeQFX3+vU5t0Qhwmw==}
+
+  '@wecom/cli-darwin-arm64@1.3.6':
+    resolution: {integrity: sha512-fy5vx9bAld21h5k0DUldWmqqpwiWX5k1wWrBPWAgHAoky9xYsGaSbWRbPmSotSckrwC/oRcmgC0qdlBxgiNpVQ==}
+    engines: {node: '>=18'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@wecom/cli-darwin-x64@1.3.6':
+    resolution: {integrity: sha512-z6tp3dppyvWA1nrBlPZTLxui93tJyEYqQq+tJwBDFACuvpmNqXNMT0enUqW8Qv6kS588g+MV6pvS4xeAl8B23A==}
+    engines: {node: '>=18'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@wecom/cli-linux-arm64@1.3.6':
+    resolution: {integrity: sha512-AJZVqdCLtIP23e4cRKXyBW4TblmYijw7Yz4YvGRzAdw7AOfixLWwYUAZBRJx0ep2mq4H8RFZrvNEGbGBNXKPeg==}
+    engines: {node: '>=18'}
+    cpu: [arm64]
+    os: [linux]
+
+  '@wecom/cli-linux-x64@1.3.6':
+    resolution: {integrity: sha512-we4fXu8qqxTGRi8EZTfK5fCuYozBuhpsEDwcMzm40GjLOO9Ay3tlR3EnUvllcuM1mbwC26bchfoIfG6TvgKhXA==}
+    engines: {node: '>=18'}
+    cpu: [x64]
+    os: [linux]
+
+  '@wecom/cli-openharmony-arm64@1.3.6':
+    resolution: {integrity: sha512-nfGVuENMjhkzI/mFwipe7edEEqzi8MaDKWWxE0E15BkzgfUKOrVy36I0qDIbjb3YZ2ILyI1s38FqF2LJwfZe1A==}
+    engines: {node: '>=18'}
+    cpu: [arm64]
+    os: [openharmony]
+
+  '@wecom/cli-win32-x64@1.3.6':
+    resolution: {integrity: sha512-QsSpK03NGYSn3tksmVH/0FOv42aJJ3t1VVn3qvrUI5Uyvd7ac5i0fTPUmRFMOP7ZbJ4TWDvZoXxJTzMRZ08yHQ==}
+    engines: {node: '>=18'}
+    cpu: [x64]
+    os: [win32]
+
+  '@wecom/cli@1.3.6':
+    resolution: {integrity: sha512-9kzV2Fbpor+gvFD8bwQcJX17ny7cTVnvH8ZkO7b4bHfJwDsosFsRKZexaICUQRKY5ftJHWhnvbZs55GGbKP4DA==}
+    engines: {node: '>=18'}
+    hasBin: true
 
   agent-base@6.0.2:
     resolution: {integrity: sha512-RZNwNclF7+MS/8bDg70amg32dyeZGZxiDuQmZxKLAlQjr3jGyLx+4Kkk58UO7D2QdgFIQCovuSuZESne6RG6XQ==}
@@ -253,6 +297,33 @@ snapshots:
       - debug
       - supports-color
       - utf-8-validate
+
+  '@wecom/cli-darwin-arm64@1.3.6':
+    optional: true
+
+  '@wecom/cli-darwin-x64@1.3.6':
+    optional: true
+
+  '@wecom/cli-linux-arm64@1.3.6':
+    optional: true
+
+  '@wecom/cli-linux-x64@1.3.6':
+    optional: true
+
+  '@wecom/cli-openharmony-arm64@1.3.6':
+    optional: true
+
+  '@wecom/cli-win32-x64@1.3.6':
+    optional: true
+
+  '@wecom/cli@1.3.6':
+    optionalDependencies:
+      '@wecom/cli-darwin-arm64': 1.3.6
+      '@wecom/cli-darwin-x64': 1.3.6
+      '@wecom/cli-linux-arm64': 1.3.6
+      '@wecom/cli-linux-x64': 1.3.6
+      '@wecom/cli-openharmony-arm64': 1.3.6
+      '@wecom/cli-win32-x64': 1.3.6
 
   agent-base@6.0.2:
     dependencies:

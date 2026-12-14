@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { mkdtempSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
-const { afterEach, describe, it } = require("node:test");
+const { afterEach, beforeEach, describe, it } = require("node:test");
 const { createHost, definePlugin } = require("@regenic/plugin-host");
 const {
   MemoryConnectorRegistry,
@@ -17,6 +17,8 @@ const {
   clearWeComInboxForTests,
   resetWeComClientsForTests,
   setWeComClientForTests,
+  setWeComCliLoginForTests,
+  setWeComCliSessionsForTests,
   setWeComInboxRootForTests,
   wecomChatDriver,
   wecomChatPlugin,
@@ -84,12 +86,21 @@ describe("WeComChatEgress", () => {
 });
 
 describe("wecomChatDriver", () => {
-  afterEach(() => {
-    resetWeComClientsForTests();
+  beforeEach(() => {
+    setWeComCliLoginForTests(() => {});
   });
 
-  it("keeps the bot secret out of stored config", () => {
+  afterEach(() => {
+    resetWeComClientsForTests();
+    setWeComCliLoginForTests(undefined);
+  });
+
+  it("keeps the bot secret out of stored config and logs wecom-cli in with it", () => {
     const written = [];
+    const loggedIn = [];
+    setWeComCliLoginForTests((input) => {
+      loggedIn.push(input);
+    });
     const installed = wecomChatDriver.install({
       id: "wecom-1",
       org_id: "local-owner",
@@ -118,6 +129,7 @@ describe("wecomChatDriver", () => {
       ref: { service: "regenic-wecom-chat", account: "wecom-1:bot_secret" },
       secret: "secret-value",
     }]);
+    assert.deepEqual(loggedIn, [{ botId: "bot-1", secret: "secret-value" }]);
     verifyChannelDriverConformance({
       driver: wecomChatDriver,
       enabled: installed,
@@ -304,6 +316,7 @@ describe("wecomChatDriver", () => {
         throw new Error("must not connect");
       },
     });
+    setWeComCliSessionsForTests([]);
     try {
       const catalog = wecomChatDriver.installCatalog();
       const field = catalog.fields.find((item) => item.key === "conversation_ids");
@@ -375,6 +388,45 @@ describe("wecomChatDriver", () => {
     } finally {
       clearWeComInboxForTests();
       setWeComInboxRootForTests(undefined);
+      setWeComCliSessionsForTests(undefined);
+    }
+  });
+
+  it("uses wecom-cli chat names when the callback has none", async () => {
+    const root = mkdtempSync(join(tmpdir(), "wecom-cli-names-"));
+    setWeComInboxRootForTests(root);
+    setWeComCliSessionsForTests([
+      { chat_id: "wr-1", chat_name: "产品群", chat_type: "group" },
+      { chat_id: "user-9", chat_name: "小微", chat_type: "single" },
+    ]);
+    try {
+      acceptWeComFrame("bot-pick", {
+        cmd: "aibot_msg_callback",
+        body: {
+          msgid: "g1",
+          aibotid: "bot-pick",
+          chatid: "wr-1",
+          chattype: "group",
+          from: { userid: "user-1" },
+          msgtype: "text",
+          text: { content: "@bot hi" },
+        },
+      });
+      const page = await wecomChatDriver.listCatalogFieldOptionsPage({
+        env: {},
+        field: "conversation_ids",
+        values: { bot_id: "bot-pick", kinds: ["group", "p2p"] },
+        limit: 50,
+      });
+      assert.deepEqual(page.options.map((item) => item.value), ["wr-1", "user-9"]);
+      assert.equal(page.options[0].title, "产品群");
+      assert.equal(page.options[0].label.params.name, "产品群");
+      assert.equal(page.options[1].title, "小微");
+      assert.equal(page.options[1].kind, "p2p");
+    } finally {
+      clearWeComInboxForTests();
+      setWeComInboxRootForTests(undefined);
+      setWeComCliSessionsForTests(undefined);
     }
   });
 });
