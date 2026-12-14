@@ -89,6 +89,7 @@ describe("wecomChatDriver", () => {
   });
 
   it("keeps the bot secret out of stored config", () => {
+    const written = [];
     const installed = wecomChatDriver.install({
       id: "wecom-1",
       org_id: "local-owner",
@@ -99,12 +100,24 @@ describe("wecomChatDriver", () => {
         kinds: ["group"],
       },
       now: "2026-10-14T00:00:00.000Z",
+      secrets: {
+        async read() {
+          return undefined;
+        },
+        write(ref, secret) {
+          written.push({ ref, secret });
+        },
+      },
     });
     assert.equal(installed.config.bot_secret, undefined);
     assert.equal(installed.config.bot_id, "bot-1");
     assert.equal(installed.config.selection, "recent");
     assert.equal(installed.credentials_ref, "keychain:wecom-chat");
     assert.equal(JSON.stringify(installed).includes("secret-value"), false);
+    assert.deepEqual(written, [{
+      ref: { service: "regenic-wecom-chat", account: "wecom-1:bot_secret" },
+      secret: "secret-value",
+    }]);
     verifyChannelDriverConformance({
       driver: wecomChatDriver,
       enabled: installed,

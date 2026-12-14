@@ -1,6 +1,7 @@
 import {
   CONNECTOR_PROTOCOL,
   ChannelDriverError,
+  installSecretRef,
   keychainCredentialsRef,
   requireConnectorStream,
   type ChannelDriver,
@@ -114,12 +115,26 @@ export const wecomChatDriver: ChannelDriver = {
   },
 
   install(input): NewConnectorInstallation {
+    const config = wecomInstallConfig(input.config);
+    const secret = configString(input.config, "bot_secret");
+    if (secret) {
+      if (!input.secrets) {
+        throw new ChannelDriverError(
+          "missing_credentials",
+          "WeCom bot secret could not be stored",
+        );
+      }
+      input.secrets.write(
+        installSecretRef(CONNECTOR_TYPE, input.id, "bot_secret"),
+        secret,
+      );
+    }
     return {
       id: input.id,
       org_id: input.org_id,
       connector_type: CONNECTOR_TYPE,
       status: "enabled",
-      config: wecomInstallConfig(input.config),
+      config,
       credentials_ref: keychainCredentialsRef(CONNECTOR_TYPE),
       created_at: input.now,
     };
