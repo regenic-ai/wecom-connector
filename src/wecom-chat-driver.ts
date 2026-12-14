@@ -33,6 +33,7 @@ import {
 } from "./wecom-config";
 import {
   resolveWeComConversationTargets,
+  wecomCatalogConversationPage,
   wecomConversationsFromCatalog,
   wecomConversationsFromThreads,
 } from "./wecom-directory";
@@ -214,13 +215,19 @@ export const wecomChatDriver: ChannelDriver = {
             { value: "group", label: "option.kinds.group" },
             { value: "p2p", label: "option.kinds.p2p" },
           ],
-          visible_when: { field: "selection", values: ["all", "recent"] },
+          visible_when: { field: "selection", values: ["all", "recent", "pick"] },
         },
         {
           key: "conversation_ids",
           label: "field.conversationIds",
           required: true,
+          multiple: true,
+          dynamic_options: true,
+          allow_custom: true,
+          options_depends_on: ["bot_id", "kinds"],
           placeholder: "field.conversationIds.placeholder",
+          filter_options_by: "kinds",
+          option_labels_key: "conversation_names",
           visible_when: { field: "selection", value: "pick" },
         },
       ],
@@ -427,7 +434,45 @@ export const wecomChatDriver: ChannelDriver = {
   async probeCatalog({ env }) {
     return probeWeComCatalog({ env });
   },
+
+  async listCatalogFieldOptions({ env }) {
+    return {
+      conversation_ids: wecomCatalogConversationPage({
+        botId: env.WECOM_BOT_ID,
+      }).options,
+    };
+  },
+
+  async listCatalogFieldOptionsPage(input) {
+    if (input.field !== "conversation_ids") {
+      return { options: [] };
+    }
+    return wecomCatalogConversationPage({
+      botId: catalogBotId(input.values?.bot_id, input.env.WECOM_BOT_ID),
+      kinds: catalogKinds(input.values?.kinds),
+      query: input.query,
+      cursor: input.cursor,
+      limit: input.limit,
+    });
+  },
 };
+
+function catalogBotId(value: unknown, envValue: string | undefined): string {
+  if (typeof value === "string" && value.trim()) {
+    return value.trim();
+  }
+  return envValue?.trim() ?? "";
+}
+
+function catalogKinds(value: unknown): Array<"group" | "p2p"> | undefined {
+  const raw = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? value.split(",")
+      : [];
+  const kinds = raw.filter((item): item is "group" | "p2p" => item === "group" || item === "p2p");
+  return kinds.length > 0 ? kinds : undefined;
+}
 
 const credentialCache = new Map<string, WeComCredentials>();
 const openSockets = new Map<string, string>();

@@ -1,4 +1,7 @@
 const assert = require("node:assert/strict");
+const { mkdtempSync } = require("node:fs");
+const { tmpdir } = require("node:os");
+const { join } = require("node:path");
 const { afterEach, describe, it } = require("node:test");
 const { createHost, definePlugin } = require("@regenic/plugin-host");
 const {
@@ -10,8 +13,11 @@ const { ChannelDriverError } = require("@regenic/connector-contract");
 const {
   WeComApiError,
   WeComChatEgress,
+  acceptWeComFrame,
+  clearWeComInboxForTests,
   resetWeComClientsForTests,
   setWeComClientForTests,
+  setWeComInboxRootForTests,
   wecomChatDriver,
   wecomChatPlugin,
 } = require("../dist/index.js");
@@ -275,6 +281,88 @@ describe("wecomChatDriver", () => {
     await wecomChatDriver.startInstallation(installed, facade);
     assert.equal(tails.length, before);
     await host.dispose();
+  });
+
+  it("lists groups that mentioned the robot and direct chats already received", async () => {
+    const root = mkdtempSync(join(tmpdir(), "wecom-options-"));
+    setWeComInboxRootForTests(root);
+    setWeComClientForTests("bot-pick", {
+      async ensureConnected() {
+        throw new Error("must not connect");
+      },
+    });
+    try {
+      const catalog = wecomChatDriver.installCatalog();
+      const field = catalog.fields.find((item) => item.key === "conversation_ids");
+      const kinds = catalog.fields.find((item) => item.key === "kinds");
+      assert.equal(field.multiple, true);
+      assert.equal(field.dynamic_options, true);
+      assert.equal(field.allow_custom, true);
+      assert.deepEqual(field.options_depends_on, ["bot_id", "kinds"]);
+      assert.equal(field.filter_options_by, "kinds");
+      assert.equal(field.option_labels_key, "conversation_names");
+      assert.deepEqual(kinds.visible_when.values, ["all", "recent", "pick"]);
+      acceptWeComFrame("bot-pick", {
+        cmd: "aibot_msg_callback",
+        body: {
+          msgid: "g1",
+          aibotid: "bot-pick",
+          chatid: "wr-1",
+          chattype: "group",
+          from: { userid: "user-1" },
+          msgtype: "text",
+          text: { content: "@bot hi" },
+          conversation_title: "工程群",
+        },
+      });
+      acceptWeComFrame("bot-pick", {
+        cmd: "aibot_msg_callback",
+        body: {
+          msgid: "d1",
+          aibotid: "bot-pick",
+          chattype: "single",
+          from: { userid: "user-2" },
+          msgtype: "text",
+          text: { content: "你好" },
+          conversation_title: "小微",
+        },
+      });
+      const page = await wecomChatDriver.listCatalogFieldOptionsPage({
+        env: {},
+        field: "conversation_ids",
+        values: { bot_id: "bot-pick", kinds: ["group", "p2p"] },
+        limit: 50,
+      });
+      assert.deepEqual(page.options.map((item) => item.value), ["user-2", "wr-1"]);
+      assert.equal(page.options[0].kind, "p2p");
+      assert.equal(page.options[0].title, "小微");
+      assert.equal(page.options[0].label.key, "option.conversation.p2p");
+      assert.equal(page.options[1].kind, "group");
+      assert.equal(page.options[1].title, "工程群");
+      assert.equal(page.next_cursor, undefined);
+      const groups = await wecomChatDriver.listCatalogFieldOptionsPage({
+        env: {},
+        field: "conversation_ids",
+        values: { bot_id: "bot-pick", kinds: "group" },
+        query: "工程",
+        limit: 1,
+      });
+      assert.deepEqual(groups.options.map((item) => item.value), ["wr-1"]);
+      const empty = await wecomChatDriver.listCatalogFieldOptionsPage({
+        env: {},
+        field: "conversation_ids",
+        values: {},
+        limit: 50,
+      });
+      assert.deepEqual(empty.options, []);
+      const fromEnv = await wecomChatDriver.listCatalogFieldOptions({
+        env: { WECOM_BOT_ID: "bot-pick" },
+      });
+      assert.deepEqual(fromEnv.conversation_ids.map((item) => item.value), ["user-2", "wr-1"]);
+    } finally {
+      clearWeComInboxForTests();
+      setWeComInboxRootForTests(undefined);
+    }
   });
 });
 

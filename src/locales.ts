@@ -22,8 +22,10 @@ export const wecomLocaleTables = defineLocaleTables({
     "field.botId.placeholder": "BotID from the robot settings",
     "field.botSecret": "Secret",
     "field.botSecret.placeholder": "Stored in the OS keychain",
-    "field.conversationIds": "Conversation IDs",
-    "field.conversationIds.placeholder": "Group chatid or direct userid, separated by commas",
+    "field.conversationIds": "Conversations",
+    "field.conversationIds.placeholder": "Shown after a direct message, or an @mention in a group",
+    "option.conversation.group": "Group · {name}",
+    "option.conversation.p2p": "Direct · {name}",
     "setup.createBot.title": "Create a smart robot",
     "setup.createBot.body":
       "In the WeCom admin, create a smart robot and switch API mode to the long connection. Copy the Bot ID and Secret. The secret stays in the OS keychain.",
@@ -32,7 +34,7 @@ export const wecomLocaleTables = defineLocaleTables({
       "A direct chat appears after someone messages the robot. A group appears after someone @mentions it. The robot can reply only after that first message.",
     "setup.choose.title": "Choose the conversations to follow",
     "setup.choose.body":
-      "Start with conversations that message the robot. Paste ids only when you want a fixed set.",
+      "The list shows groups that have @mentioned the robot and direct chats that have already messaged it. Add an id only when it is not listed yet.",
     "present.recentConversations": "Recently active",
     "present.recentDirect": "Recent direct messages",
     "present.recentGroups": "Recent groups",
@@ -70,8 +72,10 @@ export const wecomLocaleTables = defineLocaleTables({
     "field.botId.placeholder": "机器人设置里的 BotID",
     "field.botSecret": "Secret",
     "field.botSecret.placeholder": "存在系统钥匙串",
-    "field.conversationIds": "会话 ID",
-    "field.conversationIds.placeholder": "群填 chatid，单聊填 userid，多个用逗号分隔",
+    "field.conversationIds": "会话",
+    "field.conversationIds.placeholder": "单聊发过消息，或群里 @ 过机器人后才会出现",
+    "option.conversation.group": "群 · {name}",
+    "option.conversation.p2p": "单聊 · {name}",
     "setup.createBot.title": "创建智能机器人",
     "setup.createBot.body":
       "在企业微信管理后台创建智能机器人，API 模式选长连接，复制 Bot ID 和 Secret。Secret 留在系统钥匙串。",
@@ -79,7 +83,8 @@ export const wecomLocaleTables = defineLocaleTables({
     "setup.mention.body":
       "单聊在有人给机器人发消息后出现。群在有人 @机器人 后出现。机器人只有在这之后才能往该会话回复。",
     "setup.choose.title": "选择要跟的会话",
-    "setup.choose.body": "建议先跟进会发到机器人的会话。只有要固定范围时才粘贴会话 ID。",
+    "setup.choose.body":
+      "列表里是已经 @ 过机器人的群，以及已经给机器人发过消息的单聊。列表里还没有的会话，可以补填 ID。",
     "present.recentConversations": "最近活跃",
     "present.recentDirect": "最近单聊",
     "present.recentGroups": "最近群",

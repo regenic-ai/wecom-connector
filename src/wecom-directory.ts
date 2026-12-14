@@ -11,6 +11,7 @@ import {
   type WeComChatMode,
   type WeComConversation,
 } from "./wecom-message";
+import { listWeComConversations } from "./wecom-inbox";
 import {
   WECOM_RECENT_LIMIT,
   wecomConversationIdFromStreamKey,
@@ -105,6 +106,82 @@ function fillPickedConversations(
       ...(described?.peer_user_id ? { peer_user_id: described.peer_user_id } : {}),
     };
   });
+}
+
+export interface WeComCatalogConversationOption {
+  value: string;
+  label: { key: string; params: { name: string } };
+  kind?: "group" | "p2p";
+  title?: string;
+}
+
+/**
+ * Options for the install picker. Reads the local inbox only.
+ * A second long connection would kick the one already running.
+ */
+export function wecomCatalogConversationPage(input: {
+  botId?: string;
+  kinds?: readonly WeComChatMode[];
+  query?: string;
+  cursor?: string;
+  limit?: number;
+}): { options: WeComCatalogConversationOption[]; next_cursor?: string } {
+  const botId = input.botId?.trim() ?? "";
+  if (!botId) {
+    return { options: [] };
+  }
+  const query = input.query?.trim().toLowerCase();
+  const matched = listWeComConversations(botId, input.kinds).filter((conversation) => {
+    if (!query) {
+      return true;
+    }
+    const name = conversation.name?.toLowerCase() ?? "";
+    return name.includes(query) || conversation.conversation_id.toLowerCase().includes(query);
+  });
+  const offset = pageOffset(input.cursor);
+  if (offset === undefined || offset > matched.length) {
+    return { options: [] };
+  }
+  const limit = input.limit === undefined ? matched.length : pageLimit(input.limit);
+  const next = offset + limit;
+  return {
+    options: matched.slice(offset, next).map(catalogConversationOption),
+    ...(next < matched.length ? { next_cursor: String(next) } : {}),
+  };
+}
+
+function catalogConversationOption(conversation: WeComConversation): WeComCatalogConversationOption {
+  const title = conversation.name?.replace(/\s+/g, " ").trim();
+  const name = title || conversation.conversation_id;
+  const p2p = conversation.chat_mode === "p2p";
+  const group = conversation.chat_mode === "group";
+  return {
+    value: conversation.conversation_id,
+    label: {
+      key: p2p ? "option.conversation.p2p" : "option.conversation.group",
+      params: { name },
+    },
+    ...(p2p || group ? { kind: p2p ? "p2p" : "group" } : {}),
+    ...(title ? { title } : {}),
+  };
+}
+
+function pageOffset(cursor: string | undefined): number | undefined {
+  if (cursor === undefined || cursor === "") {
+    return 0;
+  }
+  if (!/^(0|[1-9]\d*)$/.test(cursor)) {
+    return undefined;
+  }
+  const offset = Number(cursor);
+  return Number.isSafeInteger(offset) ? offset : undefined;
+}
+
+function pageLimit(limit: number): number {
+  if (!Number.isInteger(limit) || limit < 1) {
+    return 50;
+  }
+  return Math.min(limit, 100);
 }
 
 function matchesKinds(
