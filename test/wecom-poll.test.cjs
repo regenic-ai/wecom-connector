@@ -1,9 +1,17 @@
 const assert = require("node:assert/strict");
-const { describe, it } = require("node:test");
 const { verifyPollConnectorConformance } = require("@regenic/connector-test-utils");
-const { WeComChatPollConnector, messageCursor } = require("../dist/index.js");
+const { afterEach, beforeEach, describe, it } = require("node:test");
+const { WeComChatPollConnector, messageCursor, setWeComCliSessionsForTests } = require("../dist/index.js");
 
 describe("WeComChatPollConnector", () => {
+  beforeEach(() => {
+    setWeComCliSessionsForTests([]);
+  });
+
+  afterEach(() => {
+    setWeComCliSessionsForTests(undefined);
+  });
+
   it("pages forward from the cursor and stays stable", async () => {
     const messages = [
       message("m1", 10, "第一句"),
@@ -29,7 +37,10 @@ describe("WeComChatPollConnector", () => {
     assert.equal(page.poll_hint.live_seeded, true);
     assert.equal(page.poll_hint.history_pending, false);
     assert.equal(page.next_cursor, messageCursor(messages[1]));
-    assert.equal(page.batch.records[0].external_id, "m1");
+    assert.equal(page.batch.records[0].external_id, "wr-1:m1");
+    assert.equal(page.batch.records[0].thread.id, "wecom:wr-1");
+    assert.equal(page.batch.records[0].scope.id, "wr-1");
+    assert.equal(page.batch.records[0].scope.name, "工程群");
     assert.equal(page.batch.records[0].actor.display_name, "小微");
     const next = await connector.poll({ value: page.next_cursor });
     assert.equal(next.batch.records.length, 0);
@@ -52,8 +63,28 @@ describe("WeComChatPollConnector", () => {
     assert.equal(page.has_more, true);
     assert.deepEqual(
       page.batch.records.map((record) => record.external_id),
-      ["m1", "m2"],
+      ["wr-1:m1", "wr-1:m2"],
     );
+  });
+
+  it("keys the session by the group id and titles it with the group name", async () => {
+    setWeComCliSessionsForTests([
+      { chat_id: "wr-1", chat_name: "产品群", chat_type: "group" },
+    ]);
+    const connector = new WeComChatPollConnector(fakeClient([message("m1", 10, "一")]), {
+      connector_id: "wecom-1",
+      org_id: "local-owner",
+      conversation_id: "wr-1",
+      conversation_name: "测试名字",
+      chat_mode: "group",
+      now: () => "2026-10-14T00:00:00.000Z",
+    });
+    const page = await connector.poll(null);
+    const record = page.batch.records[0];
+    assert.equal(record.external_id, "wr-1:m1");
+    assert.equal(record.thread.id, "wecom:wr-1");
+    assert.equal(record.scope.id, "wr-1");
+    assert.equal(record.scope.name, "产品群");
   });
 
   it("does not invent history for an older page", async () => {

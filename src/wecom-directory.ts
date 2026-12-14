@@ -91,15 +91,16 @@ export function wecomConversationsFromCatalog(
   });
 }
 
-function fillPickedConversations(
+async function fillPickedConversations(
   config: Record<string, unknown>,
   client: WeComImClient,
-): WeComConversation[] {
+): Promise<WeComConversation[]> {
   const ids = wecomPickedConversationIds(config);
   const names = pickedConversationNames(config, ids);
+  const cliNames = await cliNameMap();
   return ids.map((conversationId, index) => {
     const described = client.describeConversation(conversationId);
-    const name = names[index] || described?.name;
+    const name = cliNames.get(conversationId) || names[index] || described?.name;
     return {
       conversation_id: conversationId,
       ...(name ? { name } : {}),
@@ -107,6 +108,17 @@ function fillPickedConversations(
       ...(described?.peer_user_id ? { peer_user_id: described.peer_user_id } : {}),
     };
   });
+}
+
+async function cliNameMap(): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  for (const session of await listWeComCliSessions()) {
+    const name = session.chat_name?.replace(/\s+/g, " ").trim();
+    if (name) {
+      names.set(session.chat_id, name);
+    }
+  }
+  return names;
 }
 
 export interface WeComCatalogConversationOption {

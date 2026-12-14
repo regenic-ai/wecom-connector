@@ -1,6 +1,6 @@
 {
   "name": "@regenicapi/wecom-connector",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "description": "WeCom chat connector for Regenic. Long-connection robot ingest and replies.",
   "license": "MIT",
@@ -59,8 +59,8 @@
       "zh": "会使用发给你的智能机器人的企业微信会话。"
     },
     "releaseSummaries": {
-      "en": "Signs wecom-cli in even when the app already has a terminal, so conversation names can load.",
-      "zh": "应用已经占用终端时也能登录 wecom-cli，从而读到会话名称。"
+      "en": "Uses the group id as the conversation and the group name as its title, so replies can be sent.",
+      "zh": "用群 id 作为会话编号、群名称作为标题，从而可以发送消息。"
     },
     "purpose": "chat",
     "connectionMode": "any",

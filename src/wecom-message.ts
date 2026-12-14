@@ -29,6 +29,14 @@ export function messageCursor(message: {
   return `${String(Math.max(0, Math.trunc(message.create_at))).padStart(16, "0")}:${message.msg_id}`;
 }
 
+/**
+ * The kernel keeps the text before the last colon as the session id.
+ * Prefixing the message id with the chat id makes that session the group.
+ */
+export function wecomMessageExternalId(conversationId: string, msgId: string): string {
+  return `${conversationId}:${msgId}`;
+}
+
 export function wecomConversationKind(
   chatMode: WeComChatMode | undefined,
 ): "group" | "direct" | undefined {

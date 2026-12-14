@@ -9,10 +9,12 @@ import {
   type SyncPollHint,
 } from "@regenic/connector-contract";
 import type { WeComImClient } from "./wecom-client";
+import { listWeComCliSessions } from "./wecom-cli";
 import {
   WECOM_SOURCE,
   messageCursor,
   wecomConversationKind,
+  wecomMessageExternalId,
   type WeComChatMode,
   type WeComInboundMessage,
 } from "./wecom-message";
@@ -33,6 +35,7 @@ export class WeComChatPollConnector {
   private readonly pageSize: number;
   private readonly now: () => string;
   private conversationName: string | undefined;
+  private cliName: string | undefined;
   private chatMode: WeComChatMode | undefined;
   private peerUserId: string | undefined;
 
@@ -98,6 +101,7 @@ export class WeComChatPollConnector {
         peer_user_id: described.peer_user_id,
       });
     }
+    await this.refreshCliName();
     const rows = await this.client.listMessages({
       conversation_id: this.options.conversation_id,
       after: cursor?.value,
@@ -152,16 +156,39 @@ export class WeComChatPollConnector {
         channel: WECOM_SOURCE,
         kind: "user",
         direction: "inbound",
-        external_id: message.msg_id,
+        external_id: wecomMessageExternalId(
+          this.options.conversation_id,
+          message.msg_id,
+        ),
+        thread_id: `${WECOM_SOURCE}:${this.options.conversation_id}`,
         occurred_at: new Date(message.create_at).toISOString(),
         actor_id: message.sender_id,
         ...(message.sender_label ? { actor_label: message.sender_label } : {}),
         scope_id: this.options.conversation_id,
-        scope_name: message.conversation_title ?? this.conversationName,
+        scope_name: this.sessionTitle(message),
         ...(conversationKind ? { conversation_kind: conversationKind } : {}),
         text: message.text,
       }),
     ];
+  }
+
+  private async refreshCliName(): Promise<void> {
+    const sessions = await listWeComCliSessions();
+    const name = sessions
+      .find((session) => session.chat_id === this.options.conversation_id)
+      ?.chat_name
+      ?.replace(/\s+/g, " ")
+      .trim();
+    this.cliName = name || undefined;
+    if (this.cliName) {
+      this.rememberConversation({ name: this.cliName });
+    }
+  }
+
+  /** Group name from wecom-cli, then a title on the callback, then the saved label. */
+  private sessionTitle(message: WeComInboundMessage): string | undefined {
+    const callback = message.conversation_title?.replace(/\s+/g, " ").trim();
+    return this.cliName || callback || this.conversationName;
   }
 
   private deliveryId(

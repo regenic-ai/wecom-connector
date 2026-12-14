@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.6] - 2026-12-14
+
+A WeCom message is stored on the group, not on the message id. The session id is the group id, and the title is the group name from `wecom-cli`. Replies can then reach that group.
+
 ## [0.1.5] - 2026-12-14
 
 Login no longer depends on the `script` command. The kernel already owns a terminal, so `script` dropped the Bot ID and Secret before `wecom-cli` could read them. The connector now opens its own terminal and writes the saved credentials there.

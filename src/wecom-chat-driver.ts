@@ -423,13 +423,24 @@ export const wecomChatDriver: ChannelDriver = {
   async resolveConversationLabels(installation, threads, env) {
     const labels = new Map<string, string>();
     const wanted = threads.filter((thread) => thread.source === WECOM_SOURCE);
+    const named = await cliNames();
+    for (const thread of wanted) {
+      const name = named.get(thread.target);
+      if (name) {
+        labels.set(`${WECOM_SOURCE}:${thread.target}`, name);
+      }
+    }
     const ids = wecomPickedConversationIds(installation.config);
     const names = pickedConversationNames(installation.config, ids);
     if (ids.length > 0 && names.length === ids.length) {
       for (let index = 0; index < ids.length; index += 1) {
+        const threadId = `${WECOM_SOURCE}:${ids[index]}`;
+        if (labels.has(threadId)) {
+          continue;
+        }
         const name = names[index]?.replace(/\s+/g, " ").trim();
         if (name) {
-          labels.set(`${WECOM_SOURCE}:${ids[index]}`, name);
+          labels.set(threadId, name);
         }
       }
     }
@@ -439,20 +450,11 @@ export const wecomChatDriver: ChannelDriver = {
     if (missing.length === 0) {
       return labels;
     }
-    const named = await cliNames();
-    const stillMissing = missing.filter((thread) => {
-      const name = named.get(thread.target);
-      if (!name) {
-        return true;
-      }
-      labels.set(`${WECOM_SOURCE}:${thread.target}`, name);
-      return false;
-    });
     const client = clientFromCache(installation, env);
     if (!client) {
       return labels;
     }
-    for (const thread of stillMissing.slice(0, 24)) {
+    for (const thread of missing.slice(0, 24)) {
       const name = client.describeConversation(thread.target)?.name?.replace(/\s+/g, " ").trim();
       if (name) {
         labels.set(`${WECOM_SOURCE}:${thread.target}`, name);

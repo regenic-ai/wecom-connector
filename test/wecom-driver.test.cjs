@@ -88,11 +88,13 @@ describe("WeComChatEgress", () => {
 describe("wecomChatDriver", () => {
   beforeEach(() => {
     setWeComCliLoginForTests(() => {});
+    setWeComCliSessionsForTests([]);
   });
 
   afterEach(() => {
     resetWeComClientsForTests();
     setWeComCliLoginForTests(undefined);
+    setWeComCliSessionsForTests(undefined);
   });
 
   it("keeps the bot secret out of stored config and logs wecom-cli in with it", () => {
@@ -423,6 +425,23 @@ describe("wecomChatDriver", () => {
       assert.equal(page.options[0].label.params.name, "产品群");
       assert.equal(page.options[1].title, "小微");
       assert.equal(page.options[1].kind, "p2p");
+      const installed = wecomChatDriver.install({
+        id: "wecom-1",
+        org_id: "local-owner",
+        config: {
+          bot_id: "bot-1",
+          selection: "pick",
+          conversation_ids: ["wr-1"],
+          conversation_names: ["测试名字"],
+        },
+        now: "2026-10-14T00:00:00.000Z",
+      });
+      const labels = await wecomChatDriver.resolveConversationLabels(
+        installed,
+        [{ source: "wecom", target: "wr-1", outbound: [] }],
+        {},
+      );
+      assert.equal(labels.get("wecom:wr-1"), "产品群");
     } finally {
       clearWeComInboxForTests();
       setWeComInboxRootForTests(undefined);
