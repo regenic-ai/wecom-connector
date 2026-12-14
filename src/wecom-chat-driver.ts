@@ -14,6 +14,7 @@ import {
 } from "@regenic/connector-contract";
 import {
   wecomClientFor,
+  disconnectWeComClient,
   disconnectWeComClients,
   type WeComCredentials,
   type WeComImClient,
@@ -67,9 +68,48 @@ export const wecomChatDriver: ChannelDriver = {
   connector_protocol: CONNECTOR_PROTOCOL,
 
   onStoreClear() {
+    openSockets.clear();
     credentialCache.clear();
     clearAllWeComInboxes();
     disconnectWeComClients();
+  },
+
+  async startInstallation(installation, host) {
+    if (!host.push || !host.livePush) {
+      return;
+    }
+    const botId = configString(installation.config, "bot_id");
+    if (botId) {
+      openSockets.set(installation.id, botId);
+    }
+    host.livePush.start({
+      installationId: installation.id,
+      generation: installation.updated_at,
+      listStreams: () => host.get("connectors").listStreams(installation.id),
+      push: (batch) => host.push!(installation, batch),
+      resumeCursor: (streamKey) =>
+        host.ackedWatermark?.(installation, streamKey) ?? Promise.resolve(undefined),
+      pressure: () => host.pushPressure?.() ?? "ok",
+    });
+    // The long connection is the only ingest path. Open it with the
+    // installation so messages that arrive before the first directory
+    // tick are still in the inbox when a stream is mounted.
+    void openWeComSocket(installation, host);
+  },
+
+  async stopInstallation(installation, host) {
+    host.livePush?.stop(installation.id);
+    credentialCache.delete(installation.id);
+    releaseWeComSocket(installation.id);
+  },
+
+  async mountCatalogStreams(installation, host, env, members) {
+    const conversations = wecomConversationsFromCatalog(members);
+    if (conversations.length === 0) {
+      return;
+    }
+    const client = await clientFor(installation, host, env);
+    await mountConversations(host, installation, conversations, client);
   },
 
   install(input): NewConnectorInstallation {
@@ -390,6 +430,45 @@ export const wecomChatDriver: ChannelDriver = {
 };
 
 const credentialCache = new Map<string, WeComCredentials>();
+const openSockets = new Map<string, string>();
+
+async function openWeComSocket(
+  installation: ConnectorInstallation,
+  host: ConnectorHost,
+): Promise<void> {
+  const botId = configString(installation.config, "bot_id");
+  try {
+    if (!openSockets.has(installation.id)) {
+      return;
+    }
+    const client = await clientFor(installation, host, process.env);
+    if (openSockets.has(installation.id)) {
+      await client.ensureConnected();
+    }
+  } catch {
+    // The live tail calls ensureConnected again on its next poll.
+  }
+  if (botId && !socketWanted(botId)) {
+    disconnectWeComClient(botId);
+  }
+}
+
+function releaseWeComSocket(installationId: string): void {
+  const botId = openSockets.get(installationId);
+  openSockets.delete(installationId);
+  if (botId && !socketWanted(botId)) {
+    disconnectWeComClient(botId);
+  }
+}
+
+function socketWanted(botId: string): boolean {
+  for (const openBotId of openSockets.values()) {
+    if (openBotId === botId) {
+      return true;
+    }
+  }
+  return false;
+}
 
 async function clientFor(
   installation: ConnectorInstallation,

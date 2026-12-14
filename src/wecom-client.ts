@@ -68,6 +68,7 @@ export class WeComAppClient implements WeComImClient {
   private yielded = false;
   private started = false;
   private connecting: Promise<void> | undefined;
+  private settleConnect: ((error?: Error) => void) | undefined;
 
   constructor(
     private readonly credentials: WeComCredentials,
@@ -90,7 +91,9 @@ export class WeComAppClient implements WeComImClient {
         : {}),
     });
     this.sdk.on("authenticated", () => {
-      this.authed = true;
+      if (this.started) {
+        this.authed = true;
+      }
     });
     this.sdk.on("disconnected", (reason: string) => {
       this.authed = false;
@@ -126,11 +129,13 @@ export class WeComAppClient implements WeComImClient {
   disconnect(): void {
     this.authed = false;
     this.yielded = false;
-    if (!this.started) {
-      return;
+    const settle = this.settleConnect;
+    this.settleConnect = undefined;
+    if (this.started) {
+      this.started = false;
+      this.sdk.disconnect();
     }
-    this.started = false;
-    this.sdk.disconnect();
+    settle?.(new WeComApiError("WeCom connection closed"));
   }
 
   async listRecentConversations(
@@ -191,7 +196,15 @@ export class WeComAppClient implements WeComImClient {
 
   private waitUntilAuthenticated(): Promise<void> {
     return new Promise((resolve, reject) => {
+      let settled = false;
       const finish = (error?: Error) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        if (this.settleConnect === finish) {
+          this.settleConnect = undefined;
+        }
         this.sdk.off("authenticated", onAuthenticated);
         this.sdk.off("error", onError);
         this.sdk.off("disconnected", onDisconnected);
@@ -201,6 +214,7 @@ export class WeComAppClient implements WeComImClient {
         }
         resolve();
       };
+      this.settleConnect = finish;
       const onAuthenticated = () => {
         finish();
       };
@@ -209,8 +223,8 @@ export class WeComAppClient implements WeComImClient {
           error instanceof WSAuthFailureError
           || error instanceof WSReconnectExhaustedError
         ) {
-          this.disconnect();
           finish(new WeComApiError(scrub(error.message, this.credentials.secret)));
+          this.disconnect();
         }
       };
       const onDisconnected = (reason: string) => {
@@ -272,6 +286,15 @@ export function resetWeComClientsForTests(): void {
   }
   liveClients.clear();
   clientOverride = undefined;
+}
+
+export function disconnectWeComClient(botId: string): void {
+  const client = liveClients.get(botId);
+  if (!client) {
+    return;
+  }
+  client.disconnect();
+  liveClients.delete(botId);
 }
 
 export function disconnectWeComClients(): void {

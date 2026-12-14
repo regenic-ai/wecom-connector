@@ -1,4 +1,4 @@
-import type { ConversationThread, SyncCatalogMember } from "@regenic/connector-contract";
+import type { ConversationThread } from "@regenic/connector-contract";
 import type { WeComImClient } from "./wecom-client";
 import {
   pickedConversationNames,
@@ -60,7 +60,12 @@ export function wecomConversationsFromThreads(
 }
 
 export function wecomConversationsFromCatalog(
-  members: readonly SyncCatalogMember[],
+  members: readonly {
+    stream_key: string;
+    thread_id?: string;
+    label?: string;
+    kind?: string;
+  }[],
 ): WeComConversation[] {
   return members.flatMap((member) => {
     const conversationId =
