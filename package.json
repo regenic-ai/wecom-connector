@@ -1,9 +1,14 @@
 {
-  "name": "@regenic/wecom-connector",
+  "name": "@regenicapi/wecom-connector",
   "version": "0.1.0",
   "private": true,
   "description": "WeCom chat connector for Regenic. Long-connection robot ingest and replies.",
   "license": "MIT",
+  "homepage": "https://github.com/regenic-ai/wecom-connector#readme",
+  "keywords": [
+    "regenic-connector",
+    "wecom"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/regenic-ai/wecom-connector.git"
@@ -29,8 +34,39 @@
   "regenic": {
     "plugin": true,
     "catalogOrder": 36,
-    "id": "@regenic/wecom-connector",
+    "id": "@regenicapi/wecom-connector",
     "displayName": "WeCom",
+    "displayNames": {
+      "en": "WeCom",
+      "zh": "企业微信"
+    },
+    "summaries": {
+      "en": "Sync WeCom chats that reach your smart robot and reply from the inbox.",
+      "zh": "同步发到智能机器人的企业微信会话，并在收件箱中回复。"
+    },
+    "capabilities": {
+      "en": [
+        "Sync chats that reach the robot",
+        "Reply from the inbox"
+      ],
+      "zh": [
+        "同步发到机器人的会话",
+        "在收件箱中回复"
+      ]
+    },
+    "dataUse": {
+      "en": "Uses the WeCom conversations that message your smart robot.",
+      "zh": "会使用发给你的智能机器人的企业微信会话。"
+    },
+    "releaseSummaries": {
+      "en": "New messages are pushed over the WeCom long connection. History from before the connection opens is not backfilled.",
+      "zh": "新消息经企业微信长连接推送。连接建立之前的历史不会补拉。"
+    },
+    "purpose": "chat",
+    "connectionMode": "any",
+    "categories": [
+      "chat"
+    ],
     "engines": {
       "regenic": "1.0"
     },
