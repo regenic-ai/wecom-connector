@@ -190,6 +190,92 @@ describe("wecomChatDriver", () => {
     assert.equal(JSON.stringify(probe).includes("secret-value"), false);
     await host.dispose();
   });
+
+  it("pushes from a remounted directory and opens the long connection", async () => {
+    let connected = 0;
+    setWeComClientForTests({
+      async ensureConnected() {
+        connected += 1;
+      },
+      describeConversation() {
+        return undefined;
+      },
+      async listRecentConversations() {
+        throw new Error("remount must not list the directory");
+      },
+      async listMessages() {
+        return [];
+      },
+      async sendText() {
+        return { message_id: "req-1" };
+      },
+    });
+    const { host, connectors, facade } = await mountedHost();
+    const installed = {
+      ...wecomChatDriver.install({
+        id: "wecom-1",
+        org_id: "local-owner",
+        config: { bot_id: "bot-1", selection: "recent" },
+        now: "2026-10-14T00:00:00.000Z",
+      }),
+      updated_at: "2026-10-14T00:00:00.000Z",
+    };
+    const tails = [];
+    const pushHost = {
+      ...facade,
+      async push() {
+        return undefined;
+      },
+      async ackedWatermark() {
+        return "cursor-1";
+      },
+      pushPressure: () => "ok",
+      livePush: {
+        start(input) {
+          tails.push(input);
+        },
+        stop(id) {
+          tails.push({ stop: id });
+        },
+        async nudge() {
+          return false;
+        },
+        has: () => false,
+        generation: () => undefined,
+      },
+    };
+    await wecomChatDriver.startInstallation(installed, pushHost);
+    assert.equal(tails[0].installationId, "wecom-1");
+    assert.equal(tails[0].generation, "2026-10-14T00:00:00.000Z");
+    assert.equal(tails[0].pressure(), "ok");
+    assert.equal(await tails[0].resumeCursor("chat:wr-1"), "cursor-1");
+    for (let attempt = 0; attempt < 20 && connected === 0; attempt += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    assert.equal(connected, 1);
+    await wecomChatDriver.mountCatalogStreams(
+      installed,
+      pushHost,
+      {},
+      [{
+        stream_key: "chat:wr-1",
+        thread_id: "wecom:wr-1",
+        label: "工程群",
+        kind: "group",
+      }],
+    );
+    assert.equal(connectors.getStream("wecom-1", "chat:wr-1")?.label, "工程群");
+    assert.deepEqual(
+      tails[0].listStreams().map((stream) => stream.stream_key),
+      ["chat:wr-1"],
+    );
+    await wecomChatDriver.stopInstallation(installed, pushHost);
+    assert.equal(tails.at(-1).stop, "wecom-1");
+    const before = tails.length;
+    await wecomChatDriver.startInstallation(installed, facade);
+    assert.equal(tails.length, before);
+    await host.dispose();
+  });
 });
 
 async function mountedHost() {

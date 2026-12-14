@@ -1,6 +1,6 @@
 # 企业微信连接器
 
-Regenic 的企业微信会话连接器。形态对齐飞书连接器：一个 `ChannelDriver` 负责安装、会话目录和回复，每条会话一个 poll stream，回复走同一个安装上的 egress。
+Regenic 的企业微信会话连接器。形态对齐飞书连接器：一个 `ChannelDriver` 负责安装、会话目录和回复。安装启动时把上次保存的会话目录挂回内存，并打开长连接；新消息由连接器推给内核，内核不再拉取最新一页。回复走同一个安装上的 egress。
 
 企业微信没有飞书 `lark-cli` 那种用户态历史拉取。这个连接器用官方 [`@wecom/aibot-node-sdk`](https://github.com/WecomTeam/aibot-node-sdk) 建立智能机器人长连接，收 `aibot_msg_callback`，再用 `sendMessage` 把 Markdown 回复发回群或单聊。连接建立之前的历史不会补拉。群消息只有有人 @机器人 时才会进来；机器人要先收到该会话的一条消息，之后才能主动回复。
 
