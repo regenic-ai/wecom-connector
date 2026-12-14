@@ -3,6 +3,39 @@ import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+const PTY_LOGIN = `
+import os, pty, select, subprocess, sys, time
+bot = sys.stdin.buffer.readline()
+secret = sys.stdin.buffer.readline()
+if bot and not bot.endswith(b"\\n"):
+    bot += b"\\n"
+if secret and not secret.endswith(b"\\n"):
+    secret += b"\\n"
+master, slave = pty.openpty()
+proc = subprocess.Popen(
+    sys.argv[1:],
+    stdin=slave,
+    stdout=slave,
+    stderr=slave,
+    start_new_session=True,
+)
+os.close(slave)
+if bot or secret:
+    os.write(master, bot + secret)
+deadline = time.time() + 19
+while time.time() < deadline and proc.poll() is None:
+    ready, _, _ = select.select([master], [], [], 0.2)
+    if ready:
+        try:
+            os.read(master, 4096)
+        except OSError:
+            break
+if proc.poll() is None:
+    proc.kill()
+    raise SystemExit(1)
+raise SystemExit(proc.returncode or 0)
+`;
+
 const localRequire = createRequire(__filename);
 
 const CLI_TIMEOUT_MS = 5_000;
@@ -109,18 +142,24 @@ function cliAuthorizedFor(botId: string): boolean {
 }
 
 function runManualLogin(botId: string, secret: string): void {
+  const python = pythonBin();
   const command = cliInvocation(process.env, ["auth", "init", "--manual"]);
-  const wrapped = scriptCommand(command);
-  if (!wrapped) {
+  if (!python) {
     return;
   }
-  spawnSync(wrapped.command, wrapped.args, {
+  // `script` cannot feed a terminal prompt while the kernel already owns one.
+  // A fresh pty belongs only to wecom-cli, so the saved bot id and secret reach it.
+  spawnSync(python, ["-c", PTY_LOGIN, command.command, ...command.args], {
     input: `${botId}\n${secret}\n`,
     timeout: 20_000,
     env: process.env,
     stdio: ["pipe", "ignore", "ignore"],
     windowsHide: true,
   });
+}
+
+function pythonBin(): string | undefined {
+  return existsSync("/usr/bin/python3") ? "/usr/bin/python3" : undefined;
 }
 
 function runPlain(args: string[]): string {
@@ -133,23 +172,6 @@ function runPlain(args: string[]): string {
     windowsHide: true,
   });
   return result.stdout ?? "";
-}
-
-function scriptCommand(
-  command: { command: string; args: string[] },
-): { command: string; args: string[] } | undefined {
-  if (process.platform === "darwin") {
-    return { command: "script", args: ["-q", "/dev/null", command.command, ...command.args] };
-  }
-  if (process.platform === "linux") {
-    const line = [command.command, ...command.args].map(shellQuote).join(" ");
-    return { command: "script", args: ["-q", "-c", line, "/dev/null"] };
-  }
-  return undefined;
-}
-
-function shellQuote(value: string): string {
-  return `'${value.replaceAll("'", `'\\''`)}'`;
 }
 
 function runCli(invocation: { command: string; args: string[] }): Promise<string> {

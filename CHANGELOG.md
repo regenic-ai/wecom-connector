@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.5] - 2026-12-14
+
+Login no longer depends on the `script` command. The kernel already owns a terminal, so `script` dropped the Bot ID and Secret before `wecom-cli` could read them. The connector now opens its own terminal and writes the saved credentials there.
+
 ## [0.1.4] - 2026-12-14
 
 The connector signs `wecom-cli` in with the bot id and secret already saved for the installation. `wecom-cli auth init --manual` only reads those two values from a terminal, so the connector supplies them. Conversation names then come from that login.
