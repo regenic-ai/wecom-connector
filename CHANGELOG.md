@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.7] - 2026-12-14
+
+A dropped long connection cleared the signed-in flag. The next read called connect() again, and the SDK ignored that call because the session was already open, so the read waited for a sign-in event that does not fire twice. Messages stayed in the local cache and never reached the workbench. The connector now keeps reading that cache while the SDK owns the connection.
+
 ## [0.1.6] - 2026-12-14
 
 A WeCom message is stored on the group, not on the message id. The session id is the group id, and the title is the group name from `wecom-cli`. Replies can then reach that group.

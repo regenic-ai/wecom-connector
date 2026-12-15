@@ -96,6 +96,56 @@ describe("WeCom official SDK", { concurrency: false }, () => {
     }
   });
 
+  it("reads the inbox after a disconnect without waiting for another subscribe", async () => {
+    root = mkdtempSync(join(tmpdir(), "wecom-sdk-"));
+    setWeComInboxRootForTests(root);
+    const gateway = await listen((frame) => ({
+      headers: { req_id: frame.headers?.req_id },
+      errcode: 0,
+      errmsg: "ok",
+    }));
+    const client = new WeComAppClient(
+      { bot_id: "bot-1", secret: "secret-value" },
+      {
+        wsUrl: gateway.url,
+        now: () => 80,
+        heartbeatInterval: 60_000,
+        maxReconnectAttempts: 0,
+      },
+    );
+    try {
+      await client.ensureConnected();
+      gateway.push({
+        cmd: "aibot_msg_callback",
+        headers: { req_id: "inbound-1" },
+        body: {
+          msgid: "msg-1",
+          aibotid: "bot-1",
+          chatid: "wr-group",
+          chattype: "group",
+          from: { userid: "user-1" },
+          msgtype: "text",
+          text: { content: "在吗" },
+          conversation_title: "工程群",
+        },
+      });
+      assert.equal((await waitForMessages(client)).length, 1);
+      gateway.drop();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const pending = client.listMessages({ conversation_id: "wr-group", limit: 10 });
+      const result = await Promise.race([
+        pending.then((messages) => ({ messages })),
+        new Promise((resolve) => setTimeout(() => resolve({ timeout: true }), 400)),
+      ]);
+      assert.equal(result.timeout, undefined);
+      assert.equal(result.messages.length, 1);
+      assert.equal(result.messages[0].text, "在吗");
+    } finally {
+      client.disconnect();
+      await gateway.close();
+    }
+  });
+
   it("scrubs the secret from a rejected subscribe", async () => {
     const gateway = await listen((frame) => ({
       headers: { req_id: frame.headers?.req_id },
@@ -163,6 +213,9 @@ function listen(respond) {
         url: `ws://127.0.0.1:${address.port}`,
         push(frame) {
           socket.send(JSON.stringify(frame));
+        },
+        drop() {
+          socket?.close();
         },
         close() {
           return new Promise((done) => {

@@ -115,7 +115,11 @@ export class WeComAppClient implements WeComImClient {
     if (this.yielded) {
       throw new WeComApiError(YIELDED_CONNECTION);
     }
-    if (this.authed) {
+    // Any disconnect clears `authed`. The SDK still owns this socket and
+    // connect() does not emit `authenticated` again, so waiting here never
+    // finishes and the inbox is never read. Keep reading while that session
+    // is open; the SDK reconnects it.
+    if (this.authed || (this.started && !this.connecting)) {
       return;
     }
     if (!this.connecting) {
