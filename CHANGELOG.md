@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.9] - 2026-12-17
+
+`@regenic/connector-contract` and `@regenic/plugin-host` come from the kernel again. The package no longer ships its own copy.
+
 ## [0.1.8] - 2026-12-15
 
 The package now includes `@regenic/connector-contract` and `@regenic/plugin-host`. Market install no longer leaves them as peers, so the driver can load.

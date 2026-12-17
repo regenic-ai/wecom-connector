@@ -1,6 +1,6 @@
 {
   "name": "@regenicapi/wecom-connector",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "private": true,
   "description": "WeCom chat connector for Regenic. Long-connection robot ingest and replies.",
   "license": "MIT",
@@ -59,8 +59,8 @@
       "zh": "会使用发给你的智能机器人的企业微信会话。"
     },
     "releaseSummaries": {
-      "en": "Keeps reading new WeCom messages after the long connection drops, instead of waiting for a sign-in that never arrives.",
-      "zh": "长连接断开后继续读取新消息，不再干等一次不会再来的认证。"
+      "en": "Uses the connector contract provided by the kernel. The package no longer ships its own copy.",
+      "zh": "改用内核提供的连接器契约，安装包不再自带这份模块。"
     },
     "purpose": "chat",
     "connectionMode": "any",
