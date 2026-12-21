@@ -3,7 +3,7 @@
   "version": "0.1.9",
   "private": true,
   "description": "WeCom chat connector for Regenic. Long-connection robot ingest and replies.",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "homepage": "https://github.com/regenic-ai/wecom-connector#readme",
   "keywords": [
     "regenic-connector",
