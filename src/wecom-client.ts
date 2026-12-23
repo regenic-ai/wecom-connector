@@ -47,6 +47,8 @@ export interface WeComImClient {
   listMessages(input: {
     conversation_id: string;
     after?: string;
+    before?: string;
+    before_external_id?: string;
     limit: number;
   }): Promise<WeComInboundMessage[]>;
   sendText(input: WeComSendTextInput): Promise<{ message_id: string }>;
@@ -156,6 +158,8 @@ export class WeComAppClient implements WeComImClient {
   async listMessages(input: {
     conversation_id: string;
     after?: string;
+    before?: string;
+    before_external_id?: string;
     limit: number;
   }): Promise<WeComInboundMessage[]> {
     await this.ensureConnected();
@@ -164,6 +168,8 @@ export class WeComAppClient implements WeComImClient {
       input.conversation_id,
       input.after,
       input.limit,
+      input.before,
+      input.before_external_id,
     );
   }
 

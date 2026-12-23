@@ -93,12 +93,52 @@ export function listWeComMessages(
   conversationId: string,
   after: string | undefined,
   limit: number,
+  before?: string,
+  beforeExternalId?: string,
 ): WeComInboundMessage[] {
   const list = load(botId).messages[conversationId] ?? [];
+  if (before) {
+    const older = list.filter((message) =>
+      isBeforeAnchor(message, before, beforeExternalId),
+    );
+    return older.slice(Math.max(0, older.length - limit));
+  }
   const filtered = after
     ? list.filter((message) => messageCursor(message) > after)
     : list;
   return filtered.slice(0, limit);
+}
+
+function isBeforeAnchor(
+  message: WeComInboundMessage,
+  before: string,
+  beforeExternalId?: string,
+): boolean {
+  const beforeMs = Date.parse(before);
+  if (!Number.isFinite(beforeMs)) {
+    return false;
+  }
+  const anchorMsgId = anchorMessageId(message.conversation_id, beforeExternalId);
+  if (!anchorMsgId) {
+    return message.create_at < beforeMs;
+  }
+  return compareMessages(message, {
+    ...message,
+    create_at: beforeMs,
+    msg_id: anchorMsgId,
+  }) < 0;
+}
+
+function anchorMessageId(
+  conversationId: string,
+  beforeExternalId?: string,
+): string | undefined {
+  const boundary = beforeExternalId?.trim();
+  if (!boundary) {
+    return undefined;
+  }
+  const prefix = `${conversationId}:`;
+  return boundary.startsWith(prefix) ? boundary.slice(prefix.length) : boundary;
 }
 
 export function listWeComConversations(

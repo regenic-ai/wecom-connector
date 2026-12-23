@@ -89,8 +89,8 @@ export class WeComChatPollConnector {
     cursor: ConnectorCursor | null,
     options?: ConnectorPollOptions,
   ): Promise<PollResult> {
-    if (options?.media === true || options?.older === true) {
-      return this.emptyPage(cursor, options?.older === true ? "older" : "media");
+    if (options?.media === true) {
+      return this.emptyPage(cursor, "media");
     }
     await this.client.ensureConnected();
     const described = this.client.describeConversation(this.options.conversation_id);
@@ -102,22 +102,38 @@ export class WeComChatPollConnector {
       });
     }
     await this.refreshCliName();
+    const userHistoryPage = options?.older === true && Boolean(options.before?.trim());
     const rows = await this.client.listMessages({
       conversation_id: this.options.conversation_id,
-      after: cursor?.value,
+      ...(userHistoryPage
+        ? {
+            before: options?.before,
+            ...(options?.before_external_id
+              ? { before_external_id: options.before_external_id }
+              : {}),
+          }
+        : { after: cursor?.value }),
       limit: this.pageSize + 1,
     });
-    const page = rows.slice(0, this.pageSize);
+    const page = userHistoryPage
+      ? rows.slice(Math.max(0, rows.length - this.pageSize))
+      : rows.slice(0, this.pageSize);
     const hasMore = rows.length > this.pageSize;
-    const nextCursor = page.length > 0
-      ? messageCursor(page[page.length - 1]!)
-      : cursor?.value;
-    const batch = this.batch(cursor?.value, nextCursor, "live", page);
+    const nextCursor = userHistoryPage
+      ? cursor?.value
+      : page.length > 0
+        ? messageCursor(page[page.length - 1]!)
+        : cursor?.value;
+    const lane = options?.older === true ? "older" : "live";
+    const batch = this.batch(cursor?.value, nextCursor, lane, page);
+    const emptyOlder = options?.older === true && page.length === 0;
     return {
       batch,
       next_cursor: nextCursor,
       has_more: hasMore,
-      poll_hint: wecomPollHint(),
+      poll_hint: emptyOlder && !userHistoryPage
+        ? { live_seeded: false, history_pending: true }
+        : wecomPollHint(hasMore),
     };
   }
 
@@ -210,9 +226,9 @@ export class WeComChatPollConnector {
   }
 }
 
-export function wecomPollHint(): SyncPollHint {
+export function wecomPollHint(historyPending = false): SyncPollHint {
   return {
     live_seeded: true,
-    history_pending: false,
+    history_pending: historyPending,
   };
 }
