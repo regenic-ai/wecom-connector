@@ -129,6 +129,44 @@ describe("WeComChatPollConnector", () => {
     assert.equal(page.poll_hint.live_seeded, true);
     assert.equal(page.poll_hint.history_pending, false);
   });
+
+  it("pages older messages before the on-screen anchor", async () => {
+    const messages = [
+      message("m1", 10, "一"),
+      message("m2", 20, "二"),
+      message("m3", 30, "三"),
+      message("m4", 40, "四"),
+    ];
+    const connector = new WeComChatPollConnector(fakeClient(messages), {
+      connector_id: "wecom-1",
+      org_id: "local-owner",
+      conversation_id: "wr-1",
+      page_size: 2,
+      now: () => "2026-10-14T00:00:00.000Z",
+    });
+    const first = await connector.poll({ value: "live" }, {
+      older: true,
+      before: new Date(40).toISOString(),
+      before_external_id: "wr-1:m4",
+    });
+    assert.deepEqual(
+      first.batch.records.map((record) => record.external_id),
+      ["wr-1:m2", "wr-1:m3"],
+    );
+    assert.equal(first.has_more, true);
+    assert.equal(first.poll_hint.history_pending, true);
+    const second = await connector.poll({ value: "live" }, {
+      older: true,
+      before: new Date(20).toISOString(),
+      before_external_id: "wr-1:m2",
+    });
+    assert.deepEqual(
+      second.batch.records.map((record) => record.external_id),
+      ["wr-1:m1"],
+    );
+    assert.equal(second.has_more, false);
+    assert.equal(second.poll_hint.history_pending, false);
+  });
 });
 
 function message(msgId, createAt, text) {
@@ -154,7 +192,18 @@ function fakeClient(messages) {
     async listRecentConversations() {
       return [{ conversation_id: "wr-1", name: "工程群", chat_mode: "group" }];
     },
-    async listMessages({ after, limit }) {
+    async listMessages({ after, before, before_external_id, limit }) {
+      if (before) {
+        const older = messages.filter((item) => {
+          const occurred = new Date(item.create_at).toISOString();
+          if (occurred < before) return true;
+          if (occurred > before) return false;
+          const boundary = before_external_id?.trim();
+          if (!boundary) return false;
+          return `${item.conversation_id}:${item.msg_id}` !== boundary && item.msg_id !== boundary;
+        });
+        return older.slice(Math.max(0, older.length - limit));
+      }
       const filtered = after
         ? messages.filter((item) => messageCursor(item) > after)
         : messages;

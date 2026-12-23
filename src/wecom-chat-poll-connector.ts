@@ -102,20 +102,31 @@ export class WeComChatPollConnector {
       });
     }
     await this.refreshCliName();
+    const userHistoryPage = options?.older === true && Boolean(options.before?.trim());
     const rows = await this.client.listMessages({
       conversation_id: this.options.conversation_id,
-      after: cursor?.value,
+      ...(userHistoryPage
+        ? {
+            before: options?.before,
+            ...(options?.before_external_id
+              ? { before_external_id: options.before_external_id }
+              : {}),
+          }
+        : { after: cursor?.value }),
       limit: this.pageSize + 1,
     });
-    const page = rows.slice(0, this.pageSize);
+    const page = userHistoryPage
+      ? rows.slice(Math.max(0, rows.length - this.pageSize))
+      : rows.slice(0, this.pageSize);
     const hasMore = rows.length > this.pageSize;
-    const nextCursor = page.length > 0
-      ? messageCursor(page[page.length - 1]!)
-      : cursor?.value;
+    const nextCursor = userHistoryPage
+      ? cursor?.value
+      : page.length > 0
+        ? messageCursor(page[page.length - 1]!)
+        : cursor?.value;
     const lane = options?.older === true ? "older" : "live";
     const batch = this.batch(cursor?.value, nextCursor, lane, page);
     const emptyOlder = options?.older === true && page.length === 0;
-    const userHistoryPage = Boolean(options?.before?.trim());
     return {
       batch,
       next_cursor: nextCursor,
