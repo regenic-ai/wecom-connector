@@ -167,6 +167,53 @@ describe("WeComChatPollConnector", () => {
     assert.equal(second.has_more, false);
     assert.equal(second.poll_hint.history_pending, false);
   });
+
+  it("pages same-timestamp history by message id without repeating later rows", async () => {
+    const messages = [
+      message("m1", 50, "一"),
+      message("m2", 50, "二"),
+      message("m3", 50, "三"),
+      message("m4", 50, "四"),
+      message("m5", 50, "五"),
+    ];
+    const connector = new WeComChatPollConnector(fakeClient(messages), {
+      connector_id: "wecom-1",
+      org_id: "local-owner",
+      conversation_id: "wr-1",
+      page_size: 2,
+      now: () => "2026-10-14T00:00:00.000Z",
+    });
+    const anchorAt = new Date(50).toISOString();
+    const first = await connector.poll({ value: "live" }, {
+      older: true,
+      before: anchorAt,
+      before_external_id: "wr-1:m5",
+    });
+    assert.deepEqual(
+      first.batch.records.map((record) => record.external_id),
+      ["wr-1:m3", "wr-1:m4"],
+    );
+    assert.equal(first.has_more, true);
+    const second = await connector.poll({ value: "live" }, {
+      older: true,
+      before: anchorAt,
+      before_external_id: "wr-1:m3",
+    });
+    assert.deepEqual(
+      second.batch.records.map((record) => record.external_id),
+      ["wr-1:m1", "wr-1:m2"],
+    );
+    assert.equal(second.has_more, false);
+    assert.equal(second.poll_hint.history_pending, false);
+    const third = await connector.poll({ value: "live" }, {
+      older: true,
+      before: anchorAt,
+      before_external_id: "wr-1:m1",
+    });
+    assert.deepEqual(third.batch.records, []);
+    assert.equal(third.has_more, false);
+    assert.equal(third.poll_hint.history_pending, false);
+  });
 });
 
 function message(msgId, createAt, text) {
@@ -194,13 +241,16 @@ function fakeClient(messages) {
     },
     async listMessages({ after, before, before_external_id, limit }) {
       if (before) {
+        const beforeMs = Date.parse(before);
+        const boundary = before_external_id?.trim();
+        const prefix = "wr-1:";
+        const anchorMsgId = boundary
+          ? (boundary.startsWith(prefix) ? boundary.slice(prefix.length) : boundary)
+          : undefined;
         const older = messages.filter((item) => {
-          const occurred = new Date(item.create_at).toISOString();
-          if (occurred < before) return true;
-          if (occurred > before) return false;
-          const boundary = before_external_id?.trim();
-          if (!boundary) return false;
-          return `${item.conversation_id}:${item.msg_id}` !== boundary && item.msg_id !== boundary;
+          if (!anchorMsgId) return item.create_at < beforeMs;
+          return item.create_at < beforeMs
+            || (item.create_at === beforeMs && item.msg_id.localeCompare(anchorMsgId) < 0);
         });
         return older.slice(Math.max(0, older.length - limit));
       }

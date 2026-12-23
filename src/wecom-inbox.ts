@@ -11,7 +11,6 @@ import { dirname, join } from "node:path";
 import {
   messageCursor,
   parseWeComCallback,
-  wecomMessageExternalId,
   type WeComChatMode,
   type WeComConversation,
   type WeComInboundMessage,
@@ -115,19 +114,31 @@ function isBeforeAnchor(
   before: string,
   beforeExternalId?: string,
 ): boolean {
-  const occurred = new Date(message.create_at).toISOString();
-  if (occurred < before) {
-    return true;
-  }
-  if (occurred > before) {
+  const beforeMs = Date.parse(before);
+  if (!Number.isFinite(beforeMs)) {
     return false;
   }
+  const anchorMsgId = anchorMessageId(message.conversation_id, beforeExternalId);
+  if (!anchorMsgId) {
+    return message.create_at < beforeMs;
+  }
+  return compareMessages(message, {
+    ...message,
+    create_at: beforeMs,
+    msg_id: anchorMsgId,
+  }) < 0;
+}
+
+function anchorMessageId(
+  conversationId: string,
+  beforeExternalId?: string,
+): string | undefined {
   const boundary = beforeExternalId?.trim();
   if (!boundary) {
-    return false;
+    return undefined;
   }
-  return wecomMessageExternalId(message.conversation_id, message.msg_id) !== boundary
-    && message.msg_id !== boundary;
+  const prefix = `${conversationId}:`;
+  return boundary.startsWith(prefix) ? boundary.slice(prefix.length) : boundary;
 }
 
 export function listWeComConversations(
