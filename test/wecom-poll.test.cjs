@@ -87,8 +87,22 @@ describe("WeComChatPollConnector", () => {
     assert.equal(record.scope.name, "产品群");
   });
 
-  it("does not invent history for an older page", async () => {
+  it("reads the local inbox on an older page", async () => {
     const connector = new WeComChatPollConnector(fakeClient([message("m1", 10, "一")]), {
+      connector_id: "wecom-1",
+      org_id: "local-owner",
+      conversation_id: "wr-1",
+      now: () => "2026-10-14T00:00:00.000Z",
+    });
+    const page = await connector.poll(null, { older: true });
+    assert.equal(page.batch.records.length, 1);
+    assert.equal(page.batch.records[0].external_id, "wr-1:m1");
+    assert.equal(page.has_more, false);
+    assert.equal(page.poll_hint.live_seeded, true);
+  });
+
+  it("does not mark an empty older page as caught up", async () => {
+    const connector = new WeComChatPollConnector(fakeClient([]), {
       connector_id: "wecom-1",
       org_id: "local-owner",
       conversation_id: "wr-1",
@@ -97,7 +111,8 @@ describe("WeComChatPollConnector", () => {
     const page = await connector.poll({ value: "cursor" }, { older: true });
     assert.equal(page.batch.records.length, 0);
     assert.equal(page.has_more, false);
-    assert.equal(page.poll_hint.history_pending, false);
+    assert.equal(page.poll_hint.live_seeded, false);
+    assert.equal(page.poll_hint.history_pending, true);
     assert.equal(page.next_cursor, "cursor");
   });
 });
