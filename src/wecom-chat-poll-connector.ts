@@ -115,11 +115,12 @@ export class WeComChatPollConnector {
     const lane = options?.older === true ? "older" : "live";
     const batch = this.batch(cursor?.value, nextCursor, lane, page);
     const emptyOlder = options?.older === true && page.length === 0;
+    const userHistoryPage = Boolean(options?.before?.trim());
     return {
       batch,
       next_cursor: nextCursor,
       has_more: hasMore,
-      poll_hint: emptyOlder
+      poll_hint: emptyOlder && !userHistoryPage
         ? { live_seeded: false, history_pending: true }
         : wecomPollHint(hasMore),
     };

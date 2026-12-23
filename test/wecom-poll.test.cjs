@@ -115,6 +115,20 @@ describe("WeComChatPollConnector", () => {
     assert.equal(page.poll_hint.history_pending, true);
     assert.equal(page.next_cursor, "cursor");
   });
+
+  it("treats an empty user history page as the end of scroll-up", async () => {
+    const connector = new WeComChatPollConnector(fakeClient([]), {
+      connector_id: "wecom-1",
+      org_id: "local-owner",
+      conversation_id: "wr-1",
+      now: () => "2026-10-14T00:00:00.000Z",
+    });
+    const page = await connector.poll({ value: "cursor" }, { older: true, before: "2026-10-13T00:00:00.000Z" });
+    assert.equal(page.batch.records.length, 0);
+    assert.equal(page.has_more, false);
+    assert.equal(page.poll_hint.live_seeded, true);
+    assert.equal(page.poll_hint.history_pending, false);
+  });
 });
 
 function message(msgId, createAt, text) {
