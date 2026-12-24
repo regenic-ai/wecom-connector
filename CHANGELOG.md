@@ -1,8 +1,12 @@
 # Changelog
 
+## [0.1.10] - 2026-12-24
+
+旧轮询继续读取本地企业微信收件箱，已经存下的消息仍能进入工作台。从未导入过记录的空页保持未完成，不会被当成已经追上。同一时间戳的历史按消息 id 翻页。
+
 ## [0.1.9] - 2026-12-17
 
-`@regenic/connector-contract` and `@regenic/plugin-host` come from the kernel again. The package no longer ships its own copy.
+改用 Regenic 内核自带的 `@regenic/connector-contract` 和 `@regenic/plugin-host`，不再把这两份打进安装包。
 
 ## [0.1.8] - 2026-12-15
 

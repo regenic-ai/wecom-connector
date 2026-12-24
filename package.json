@@ -1,6 +1,6 @@
 {
   "name": "@regenicapi/wecom-connector",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "private": true,
   "description": "WeCom chat connector for Regenic. Long-connection robot ingest and replies.",
   "license": "SEE LICENSE IN LICENSE",
@@ -59,8 +59,8 @@
       "zh": "会使用发给你的智能机器人的企业微信会话。"
     },
     "releaseSummaries": {
-      "en": "Uses the connector contract provided by the kernel. The package no longer ships its own copy.",
-      "zh": "改用内核提供的连接器契约，安装包不再自带这份模块。"
+      "en": "Older polls keep reading the local WeCom inbox so stored messages can still land.",
+      "zh": "旧轮询继续读取本地企业微信收件箱，已存消息仍能进来。"
     },
     "purpose": "chat",
     "connectionMode": "any",
@@ -89,7 +89,7 @@
     "@wecom/cli": "^1.3.6"
   },
   "peerDependencies": {
-    "@regenic/connector-contract": ">=0.2.0",
+    "@regenic/connector-contract": ">=0.3.0",
     "@regenic/plugin-host": ">=0.1.0"
   },
   "devDependencies": {
